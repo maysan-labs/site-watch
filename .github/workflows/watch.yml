@@ -74,9 +74,21 @@ jobs:
           if (prev && prev.conclusion === "failure") { console.log("previous run already failed - alert suppressed"); process.exit(1); }
           // A falsification run must never read as a real outage on someone's phone.
           const test = process.env.FORCE_FAIL === "true";
+          // Name the failing subject. Since the watchdog covers a second host (Edu Maysan, added
+          // 2026-11-28) a fixed "maysanlabs.com is failing" line would name the wrong site.
+          let what = "";
+          try {
+            const { readFileSync } = await import("node:fs");
+            what = (JSON.parse(readFileSync("probe.json", "utf8")).failures || []).slice(0, 5).join("\n  ");
+          } catch (e) { what = ""; }
+          // Telegram Markdown: a stray * _ ` would make the send API reject the whole alert.
+          what = what.replace(/[*_`\[\]]/g, "");
+          if (test) what = "Falsification dispatch (the real probe result is ignored)";
+          if (!what) what = "the probe reported no failure detail - read the run log";
           const body = [
-            test ? "🧪 *TEST (falsification run — ignore): alert path works*" : "🔴 *maysanlabs.com is failing the off-box check*",
+            test ? "🧪 *TEST (falsification run — ignore): alert path works*" : "🔴 *A Maysan site is failing the off-box check*",
             "A content/deploy assertion failed on a page (or the site is unreachable).",
+            "  " + what,
             `Run: https://github.com/${repo}/actions/runs/${runId}`,
             "This check runs OUTSIDE the VPS, so it is also the signal when the box itself is gone.",
           ].join("\n");

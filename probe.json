@@ -1,0 +1,35 @@
+{
+  "ok": [
+    "https://maysanlabs.com/ status",
+    "https://maysanlabs.com/ title",
+    "https://maysanlabs.com/ h1 count",
+    "https://maysanlabs.com/ canonical",
+    "https://maysanlabs.com/ self-canonical",
+    "https://maysanlabs.com/ visible words",
+    "https://maysanlabs.com/privacy status",
+    "https://maysanlabs.com/privacy title",
+    "https://maysanlabs.com/privacy h1 count",
+    "https://maysanlabs.com/privacy canonical",
+    "https://maysanlabs.com/privacy self-canonical",
+    "https://maysanlabs.com/privacy visible words",
+    "https://maysanlabs.com/contact status",
+    "https://maysanlabs.com/contact title",
+    "https://maysanlabs.com/contact h1 count",
+    "https://maysanlabs.com/contact canonical",
+    "https://maysanlabs.com/contact self-canonical",
+    "https://maysanlabs.com/contact visible words",
+    "/api/health status",
+    "/api/health commit",
+    "/api/health build age",
+    "build 21c6ab3c44c2 0.6d old",
+    "sitemap entries",
+    "sitemap hosts",
+    "https://edumaysan.maysanlabs.com/login status",
+    "https://edumaysan.maysanlabs.com/login content",
+    "https://edumaysan.maysanlabs.com/verify status"
+  ],
+  "failures": [
+    "https://edumaysan.maysanlabs.com/verify content: the known certificate NOTAREAL999 did not resolve (app up, Supabase reads failing)"
+  ],
+  "checkedAt": "2026-11-28T15:45:39.078Z"
+}
