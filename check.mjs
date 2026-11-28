@@ -55,6 +55,32 @@ try {
   failures.push(`/sitemap.xml: ${e.message}`);
 }
 
+// Edu Maysan (school ERP) — served from the same VPS since it moved off Vercel on 2026-11-28.
+// Probed from OUTSIDE the box on purpose: this is the check that still answers when the box, its
+// proxy or its crons are gone. /login is client-side, so it is a content check; /verify renders
+// SERVER-side from Supabase with the service role key, which makes it the only public path that
+// proves app -> database in one request.
+const EDU = "https://edumaysan.maysanlabs.com";
+try {
+  const res = await fetch(`${EDU}/login`, { redirect: "follow", headers: { "user-agent": "maysan-site-watch" } });
+  const html = await res.text();
+  note(res.status === 200, `${EDU}/login status`, `got ${res.status}`);
+  note(/Edu Maysan/i.test(html), `${EDU}/login content`, "page does not name Edu Maysan (error shell or the wrong app)");
+} catch (e) {
+  failures.push(`${EDU}/login: ${e.message}`);
+}
+
+try {
+  const ref = "CERT-59950";
+  const res = await fetch(`${EDU}/verify/${ref}`, { headers: { "user-agent": "maysan-site-watch" } });
+  const html = await res.text();
+  note(res.status === 200, `${EDU}/verify status`, `got ${res.status}`);
+  note(html.includes(ref) && !/Certificate not found/i.test(html), `${EDU}/verify content`,
+    `the known certificate ${ref} did not resolve (app up, Supabase reads failing)`);
+} catch (e) {
+  failures.push(`${EDU}/verify: ${e.message}`);
+}
+
 writeFileSync("probe.json", JSON.stringify({ ok, failures, checkedAt: new Date().toISOString() }, null, 2));
 console.log(failures.length ? "FAILED:\n  " + failures.join("\n  ") : `all ${ok.length} assertions passed`);
 process.exit(failures.length ? 1 : 0);
