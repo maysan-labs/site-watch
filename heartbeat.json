@@ -1,0 +1,9 @@
+{
+ "tick": "2026-11-29T05:12:22+00:00",
+ "tick_epoch": 1795929142,
+ "host": "eba96a6807bc",
+ "ticker_age_s": 55,
+ "uptime_s": 3580557,
+ "enabled_jobs": 137,
+ "producer": "ticker_heartbeat_push.py"
+}
