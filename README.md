@@ -10,6 +10,12 @@ fetches the public pages from GitHub's infrastructure and asserts the things an 
   certificate. The second one matters: `/login` is client-side and answers 200 with the database gone,
   while `/verify` renders server-side from Supabase — it is the only public path that proves
   app → database in one request.
+- **Scheduler heartbeat** (`heartbeat` branch, added 2026-11-29): the box pushes a timestamp every 10
+  minutes with `/opt/data/scripts/ticker_heartbeat_push.py` (cron `ticker-heartbeat-push`). This job fails
+  when that file is missing or its `tick` is more than 35 minutes old, and also when the payload says the
+  cron ticker's own heartbeat was already stale (`ticker_age_s >= 900`) at push time. That is the one
+  failure no on-box check can report: every local monitor is silent when healthy and its alerts are sent
+  BY the box, so "no message" otherwise means both "nothing wrong" and "the scheduler is dead".
 
 Why a separate public repo: the equivalent checks in the private site repo died when the org's included
 GitHub Actions minutes ran out (Free plan, private repo). Public repos are not metered, so this backstop keeps
