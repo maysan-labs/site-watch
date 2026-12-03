@@ -1,0 +1,199 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Off-box trigger for the maysan-labs/site-watch probe. GitHub's scheduler drops ~90% of this repo's
+  cron events (measured 1-4 runs/day against 48/day), so EventBridge Scheduler fires the workflow's
+  workflow_dispatch on a real 15-minute clock instead. Lives outside the VPS on purpose: the probe must
+  outlive the box. Secrets are SSM SecureString parameters, never stack parameters.
+
+Parameters:
+  Repository:
+    Type: String
+    Default: maysan-labs/site-watch
+  WorkflowFile:
+    Type: String
+    Default: watch.yml
+  Ref:
+    Type: String
+    Default: main
+  ScheduleExpression:
+    Type: String
+    Default: rate(15 minutes)
+  ChatId:
+    Type: String
+    Default: "1372293027"
+  GitHubTokenParam:
+    Type: String
+    Default: /maysan/site-watch/github-token
+  TelegramTokenParam:
+    Type: String
+    Default: /maysan/site-watch/telegram-token
+
+Resources:
+  Dispatcher:
+    Type: AWS::Lambda::Function
+    Properties:
+      Description: Dispatch the site-watch workflow on a real clock
+      FunctionName: site-watch-dispatch
+      Runtime: python3.12
+      Handler: index.handler
+      Timeout: 30
+      MemorySize: 128
+      Architectures: [arm64]
+      Role: !GetAtt DispatcherRole.Arn
+      Environment:
+        Variables:
+          REPO: !Ref Repository
+          WORKFLOW: !Ref WorkflowFile
+          REF: !Ref Ref
+          CHAT_ID: !Ref ChatId
+          GH_TOKEN_PARAM: !Ref GitHubTokenParam
+          TG_TOKEN_PARAM: !Ref TelegramTokenParam
+      Code:
+        ZipFile: __LAMBDA_CODE__
+
+  DispatcherLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      RetentionInDays: 14
+      LogGroupName: /aws/lambda/site-watch-dispatch
+
+  DispatcherRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: logs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ["logs:CreateLogStream", "logs:PutLogEvents"]
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/site-watch-dispatch:*"
+        - PolicyName: publish-tick-metric
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: Maysan/SiteWatch
+        - PolicyName: read-secrets
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: ssm:GetParameter
+                Resource:
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${GitHubTokenParam}"
+                  - !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter${TelegramTokenParam}"
+              - Effect: Allow
+                Action: kms:Decrypt
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    kms:ViaService: !Sub "ssm.${AWS::Region}.amazonaws.com"
+
+  SchedulerRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: scheduler.amazonaws.com }
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: invoke
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !GetAtt Dispatcher.Arn
+
+  Schedule:
+    Type: AWS::Scheduler::Schedule
+    Properties:
+      Description: Dispatch site-watch every 15 minutes on a real clock (GitHub cron is best-effort)
+      FlexibleTimeWindow:
+        Mode: "OFF"
+      ScheduleExpression: !Ref ScheduleExpression
+      State: ENABLED
+      Target:
+        Arn: !GetAtt Dispatcher.Arn
+        RoleArn: !GetAtt SchedulerRole.Arn
+        RetryPolicy:
+          MaximumRetryAttempts: 2
+          MaximumEventAgeInSeconds: 300
+
+  AlarmTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      DisplayName: site-watch trigger
+
+  AlarmToDispatcher:
+    Type: AWS::SNS::Subscription
+    Properties:
+      TopicArn: !Ref AlarmTopic
+      Protocol: lambda
+      Endpoint: !GetAtt Dispatcher.Arn
+
+  AlarmInvokePermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Dispatcher
+      Action: lambda:InvokeFunction
+      Principal: sns.amazonaws.com
+      SourceArn: !Ref AlarmTopic
+
+  # No invocations for an hour means the schedule stopped, which no code inside the function can report.
+  TriggerDeadAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: site-watch-trigger-dead
+      AlarmDescription: site-watch dispatch has not run for an hour - the trigger is dead
+      Namespace: Maysan/SiteWatch
+      MetricName: DispatchTicks
+      Dimensions:
+        - { Name: Function, Value: site-watch-dispatch }
+      Statistic: Sum
+      Period: 1800
+      EvaluationPeriods: 2
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      TreatMissingData: breaching
+      # Alert on the way down only. A fresh stack has no datapoints yet, so "missing = breaching" would
+      # otherwise page once at creation; deploy.py sets the alarm to OK straight after the stack is up.
+      AlarmActions: [!Ref AlarmTopic]
+
+  DispatchErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: site-watch-dispatch-errors
+      AlarmDescription: site-watch dispatch returned an error (GitHub refused or the network failed)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - { Name: FunctionName, Value: !Ref Dispatcher }
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 1
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      TreatMissingData: notBreaching
+      AlarmActions: [!Ref AlarmTopic]
+
+Outputs:
+  FunctionName:
+    Value: !Ref Dispatcher
+  ScheduleName:
+    Value: !Ref Schedule
+  AlarmTopicArn:
+    Value: !Ref AlarmTopic
