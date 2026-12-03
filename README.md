@@ -1,8 +1,9 @@
 # site-watch
 
 Off-box watchdog for the Maysan sites served from the VPS: **maysanlabs.com** and **Edu Maysan**
-(`edumaysan.maysanlabs.com`, added 2026-11-28 when the school ERP moved off Vercel). Twice an hour it
+(`edumaysan.maysanlabs.com`, added 2026-11-28 when the school ERP moved off Vercel). Every 15 minutes it
 fetches the public pages from GitHub's infrastructure and asserts the things an outage actually breaks.
+(The cadence comes from an off-box AWS dispatcher, not from GitHub's `schedule` — see below.)
 
 - maysanlabs.com: HTTP status, a real `<title>`, exactly one `<h1>`, a self-referencing canonical, a
   visible-word floor (catches a skeleton or error shell), `/api/health` build age, sitemap shape.
