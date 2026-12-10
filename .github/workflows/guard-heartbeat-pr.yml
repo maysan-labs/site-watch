@@ -13,13 +13,17 @@ name: guard-heartbeat-pr
 # API, so it will never carry this file. pull_request_target runs this copy from the base branch.
 # Safe here because the job never checks out or runs anything from the head: it reads two event
 # fields and calls `gh pr close` with the default token.
+# `issues: write`, not `pull-requests: write`: this repo (like the org) disables "Allow GitHub
+# Actions to create and approve pull requests" (`can_approve_pull_request_reviews: false`), and a
+# workflow that asks for `pull-requests: write` fails at startup with no job and no log. A pull
+# request IS an issue for the REST API, so the narrow issues scope can comment on and close it.
 on:
   pull_request_target:
     types: [opened, reopened, ready_for_review]
 
 permissions:
   contents: read
-  pull-requests: write
+  issues: write
 
 jobs:
   close-heartbeat-pr:
@@ -33,4 +37,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          gh pr close "$PR_NUMBER" --comment "Closed automatically: the heartbeat branch is a write-only mailbox that check.mjs reads from raw.githubusercontent.com. It takes a commit every 10 minutes, so this PR can never merge and each push to it only re-runs CodeQL. Nothing to fix here - merge nothing and delete nothing."
+          note="Closed automatically: the heartbeat branch is a write-only mailbox that check.mjs reads from raw.githubusercontent.com. It takes a commit every 10 minutes, so this PR can never merge and each push to it only re-runs CodeQL. Nothing to fix here - merge nothing and delete nothing."
+          gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/comments" -f body="$note" >/dev/null
+          gh api -X PATCH "repos/$GH_REPO/issues/$PR_NUMBER" -f state=closed >/dev/null
+          echo "guard: closed #$PR_NUMBER (head=heartbeat)"
