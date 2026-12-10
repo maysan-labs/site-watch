@@ -25,6 +25,11 @@ forever and every push to that PR head fires a CodeQL run (~144 wasted runs/day)
 merge one. `heartbeat.json` is no longer tracked on `main` and is in `.gitignore` (removed 2026-12-03;
 PR #4 had merged a stale copy, which is what re-seeded the conflict).
 
+If one is opened anyway, `.github/workflows/guard-heartbeat-pr.yml` closes it within seconds and posts the
+reason (added 2026-12-10, after PR #8 was opened by hand and sat red on CodeQL — every push to its head
+re-fires that check because the branch snapshot is 6 commits behind `main` and predates `trigger/`, so the
+Python extractor finds no code). Nothing about that PR needs fixing: close it, merge nothing.
+
 ## Why the workflow is dispatched from off-box
 
 GitHub's scheduler is best-effort and, measured over 3 Nov – 3 Dec 2026, this repo got **1–4 scheduled
