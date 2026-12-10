@@ -1,0 +1,29 @@
+name: guard-heartbeat-pr
+
+# The `heartbeat` branch is a write-only mailbox, never a merge target: cron job
+# `ticker-heartbeat-push` commits to it every 10 minutes and check.mjs reads it straight from
+# raw.githubusercontent.com (see README.md -> "Scheduler heartbeat").
+#
+# A PR from it can never merge (the branch conflicts with main forever) and every push to that
+# PR head re-fires a CodeQL run, so GitHub shows a red check on a PR nobody should touch. Close
+# any such PR on sight. Added 2026-12-10 after PR #8 was opened by hand and failed CodeQL.
+on:
+  pull_request:
+    types: [opened, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  close-heartbeat-pr:
+    if: github.event.pull_request.head.ref == 'heartbeat'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Close the PR and say why
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          gh pr close "$PR_NUMBER" --comment "Closed automatically: the heartbeat branch is a write-only mailbox that check.mjs reads from raw.githubusercontent.com. It takes a commit every 10 minutes, so this PR can never merge and each push to it only re-runs CodeQL. Nothing to fix here - merge nothing and delete nothing."
