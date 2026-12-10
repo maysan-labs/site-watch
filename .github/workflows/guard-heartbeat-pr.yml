@@ -7,8 +7,14 @@ name: guard-heartbeat-pr
 # A PR from it can never merge (the branch conflicts with main forever) and every push to that
 # PR head re-fires a CodeQL run, so GitHub shows a red check on a PR nobody should touch. Close
 # any such PR on sight. Added 2026-12-10 after PR #8 was opened by hand and failed CodeQL.
+#
+# `pull_request_target`, not `pull_request`: a pull_request event runs the workflow file as it
+# exists on the PR's head, and the heartbeat branch is written one file at a time by the Contents
+# API, so it will never carry this file. pull_request_target runs this copy from the base branch.
+# Safe here because the job never checks out or runs anything from the head: it reads two event
+# fields and calls `gh pr close` with the default token.
 on:
-  pull_request:
+  pull_request_target:
     types: [opened, reopened, ready_for_review]
 
 permissions:
@@ -17,6 +23,7 @@ permissions:
 
 jobs:
   close-heartbeat-pr:
+    # Only the branch NAME is compared here; the value never reaches a shell.
     if: github.event.pull_request.head.ref == 'heartbeat'
     runs-on: ubuntu-latest
     steps:

@@ -28,7 +28,9 @@ PR #4 had merged a stale copy, which is what re-seeded the conflict).
 If one is opened anyway, `.github/workflows/guard-heartbeat-pr.yml` closes it within seconds and posts the
 reason (added 2026-12-10, after PR #8 was opened by hand and sat red on CodeQL — every push to its head
 re-fires that check because the branch snapshot is 6 commits behind `main` and predates `trigger/`, so the
-Python extractor finds no code). Nothing about that PR needs fixing: close it, merge nothing.
+Python extractor finds no code). The job is a `pull_request_target` job for exactly that reason: a
+`pull_request` job runs the workflow file *from the PR head*, and this branch, written one file at a time by
+the Contents API, will never carry it. Nothing about such a PR needs fixing: close it, merge nothing.
 
 ## Why the workflow is dispatched from off-box
 
