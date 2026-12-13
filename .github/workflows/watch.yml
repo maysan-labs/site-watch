@@ -2,11 +2,11 @@ name: site-watch
 
 # Off-box content watchdog for maysanlabs.com.
 #
-# WHY THIS REPO EXISTS: the same checks live in the private maysanlabs repo, but that org is on the GitHub
-# Free plan with a private repo, so the 2,000 included Actions minutes ran out mid-month and EVERY workflow
-# started failing in 3 seconds without a runner ("recent account payments have failed or your spending limit
-# needs to be increased"). Public repositories get unlimited free Actions minutes, so the backstop that must
-# survive a VPS-level failure lives here instead - with no business code and no secrets in the repo.
+# WHY THIS REPO EXISTS: the same checks live in the private site repo, which is metered per included Actions
+# minutes — when the month's allowance ran out, EVERY workflow there started failing in 3 seconds without a
+# runner ("recent account payments have failed or your spending limit needs to be increased"). Public
+# repositories are not metered, so the backstop that must survive a VPS-level failure lives here instead -
+# with no business code and no secrets in the repo.
 #
 # It also covers the gap the on-box crons cannot: they run on the same VPS as the site, so a dead proxy or a
 # rebooted box is exactly the case where nothing on it can alert.

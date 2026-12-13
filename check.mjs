@@ -82,7 +82,7 @@ try {
 }
 
 // Scheduler heartbeat — pushed FROM inside the box every 10 minutes to the `heartbeat` branch of THIS
-// repo (script: /opt/data/scripts/ticker_heartbeat_push.py, cron `ticker-heartbeat-push`).
+// repo (a small push script on the box, cron `ticker-heartbeat-push`).
 //
 // Why this exists: every on-box monitor is silent when healthy, and the alert channel is Telegram sent
 // by the box itself, so "no message" means BOTH "nothing to report" and "the cron ticker died" — the one
