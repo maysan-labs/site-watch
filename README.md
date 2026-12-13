@@ -44,8 +44,6 @@ sampling every 12 hours cannot claim a 30-minute window.
 So the clock lives in `trigger/`: EventBridge Scheduler invokes a small Lambda every 15 minutes, and that
 function POSTs the workflow's `workflow_dispatch` endpoint. It runs in AWS (ap-south-1), off the VPS, on
 purpose — the probe's job is to outlive the box, so nothing about its trigger may share fate with it.
-A Cloudflare Worker was the smaller option and was tried first; the standing Cloudflare token has no
-Workers Scripts permission, and this path needs no new account or permission from anyone.
 
 - Files: `trigger/lambda_function.py` (the handler), `trigger/template.yaml` (CloudFormation stack
   `site-watch-dispatch`: Lambda + schedule + IAM + SNS + two alarms), `trigger/deploy.py` (deploy).
